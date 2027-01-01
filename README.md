@@ -2,6 +2,10 @@
 
 A local dashboard of daily tokens and current limits for Claude Code, Codex and Antigravity on this computer.
 
+![The dashboard, with limits for each tool on the left and daily tokens by model on the right](docs/dashboard.png)
+
+*Sample numbers.*
+
 Open http://127.0.0.1:5480/. `Install-Tasks.ps1` adds two scheduled tasks for the current user (`-Remove` deletes them):
 
 - **Token usage server** starts the site at login.
