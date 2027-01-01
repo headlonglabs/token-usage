@@ -23,10 +23,12 @@ The page rescans when it opens if the last check is over 5 minutes old, or when 
 
 - Days are in this computer's time zone.
 - `data\history.json` keeps every day found so far, and a rescan never lowers a past day. Claude Code deletes transcripts after about 30 days, so this file becomes the only record of older days. The daily scan keeps it current.
-- The tools don't report weekly limit use by day. `week_by_day()` works it out from saved readings (the `weekly` part of `history.json`): the rise between two readings on one day is measured, and a rise across several days is shared out by token use on this computer and marked `~`. Limits cover the whole account, so chats and other computers can make an estimate wrong. Readings start on 12/31/2026.
+- The tools don't report weekly limit use by day. `week_by_day()` works it out from saved readings (the `weekly` part of `history.json`): the rise between two readings on one day is measured, and a rise across several days is shared out by token use on this computer and marked `~`. Limits cover the whole account, so chats and other computers can make an estimate wrong.
 - Claude app chats, cloud sessions and other computers are not in the token totals.
 - The projection for each limit is percent used divided by the share of its 5 hours or 7 days that has passed. It waits for the first 1/7 (43 minutes or a day), and warns above 100%.
 
-`static\roboto-flex.woff2` is Roboto Flex (Latin characters) from Google Fonts, under the SIL Open Font License.
+`static\roboto-flex.woff2` is Roboto Flex (Latin characters) from Google Fonts, under the SIL Open Font License (`static\roboto-flex-OFL.txt`).
+
+This project isn't affiliated with Anthropic, OpenAI or Google. The tool icons are simple redrawings that identify each product; the names and logos belong to their owners.
 
 Tests: `python tests\test_collector.py`
