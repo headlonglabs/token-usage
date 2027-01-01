@@ -32,3 +32,5 @@ The page rescans when it opens if the last check is over 5 minutes old, or when 
 This project isn't affiliated with Anthropic, OpenAI or Google. The tool icons are simple redrawings that identify each product; the names and logos belong to their owners.
 
 Tests: `python tests\test_collector.py`
+
+License: [MIT](LICENSE), except the bundled font.
