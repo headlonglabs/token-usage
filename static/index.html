@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token usage</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 9h3v5H2z' fill='%23f47230'/%3E%3Cpath d='M6.5 5h3v9h-3z' fill='%2300b894'/%3E%3Cpath d='M11 2h3v12h-3z' fill='%23257de0'/%3E%3C/svg%3E">
+<script>document.documentElement.dataset.theme = localStorage.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")</script>
+<style>
+@font-face { font-family: "Roboto Flex"; src: url("/roboto-flex.woff2") format("woff2"); font-weight: 300 800; font-display: swap; }
+:root {
+  color-scheme: light;
+  --page: #eef0f4; --surface: #ffffff; --line: #d9dde6; --grid: #e6e9ef; --hover: #f3f5f9;
+  --ink: #171b26; --soft: #586074; --on: #171b26; --on-ink: #ffffff;
+  --claude: #f47230; --codex: #00b894; --antigravity: #257de0;
+  --good: #0b7a35; --warn: #8f5a00; --bad: #c02b2d; --old: #674a96;
+  --control-line: #8a8ea6; --focus: var(--antigravity);
+  --control: 36px; --button: 28px;
+}
+/* The dark theme from media-inventory (static/app.css): navy surfaces, blue accent. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0f172a; --surface: #17243b; --line: #35475e; --grid: #35475e; --hover: #1e293b; --track: #0a1020; --tile: 60%;
+  --ink: #edf3fa; --soft: #bccadc; --on: var(--ink); --on-ink: var(--page); --control-line: #64768f; --focus: var(--good);
+  --claude: #e76624; --codex: #00a888; --antigravity: #338ced;
+  --good: #3b82f6; --warn: #f59e0b; --bad: #f87171; --old: #a07cf5;
+  scrollbar-color: #3b4962 #080f20;
+}
+* { box-sizing: border-box; margin: 0; }
+/* To use Roboto Flex, put it first. */
+body { background: var(--page); color: var(--ink); font: 15px/1.45 "Segoe UI", "Roboto Flex", system-ui, sans-serif; animation: fade 600ms ease-out; }
+@keyframes fade { from { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { body, .busy .icon { animation: none } }
+main { max-width: 1320px; margin: 0 auto; padding: 28px 24px 56px; }
+header, .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+header { margin-bottom: 28px; }
+.logo { width: 26px; height: 26px; flex: none; }
+h1 span { text-box: trim-both cap alphabetic; }
+h1 { display: flex; align-items: center; gap: 12px; font-size: 26px; font-weight: 600; line-height: 1; }
+h2 { font-size: 19px; font-weight: 600; line-height: 1.2; }
+.push { margin-left: auto; }
+.soft { color: var(--soft); }
+/* Buttons follow media-inventory: 28px pills, semibold 13px, and a light pill for the selected choice. */
+button { font: inherit; font-size: 13px; font-weight: 600; line-height: 1; color: var(--soft); background: var(--hover); border: 1px solid var(--control-line); border-radius: 999px; height: var(--button); padding: 0 12px; cursor: pointer; }
+button span { display: inline-block; text-box: trim-both cap alphabetic; }
+.icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.brand { width: 30px; height: 30px; stroke: none; }
+.with { display: inline-flex; align-items: center; gap: 8px; }
+.square { width: var(--button); padding: 0; display: inline-grid; place-items: center; }
+.square .icon { width: 16px; height: 16px; }
+.busy .icon { animation: turn 1s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg) } }
+button:hover { color: var(--ink); border-color: var(--soft); }
+button:disabled { color: var(--soft); cursor: default; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.group { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--control-line); border-radius: 999px; background: var(--hover); }
+.group button { border: 0; background: none; }
+.group [aria-pressed="true"] { background: var(--on); color: var(--on-ink); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+section { margin-bottom: 32px; }
+section > .bar { margin-bottom: 12px; }
+.limit { display: grid; grid-template-columns: 200px 1fr; }
+.limit > * { padding: 20px 24px; }
+.limit > .tool + * { border-left: 1px solid var(--line); display: grid; align-content: center; min-height: 108px; }
+.limit + .limit { border-top: 1px solid var(--line); }
+.limit.head > * { padding-top: 12px; padding-bottom: 12px; }
+.limit.head > .tool + * { min-height: 0; }
+.head .readings { font-weight: 600; }
+.tool { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.tool small { display: block; margin-top: 2px; color: var(--soft); font-size: 12px; font-weight: 400; }
+.key { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.readings { display: grid; gap: 24px 40px; align-items: start; }
+.name { font-size: 17px; }
+.top, .now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; line-height: 1.3; }
+.top .soft { margin-left: auto; }
+.now { margin-top: 8px; color: var(--soft); }
+.now strong { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.gauge { position: relative; height: 12px; margin-top: 8px; border-radius: 6px; background: var(--track, var(--grid)); overflow: hidden; }
+.gauge i { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: currentColor; }
+.gauge i.ahead { opacity: .4; }
+.days { display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); gap: 6px; margin-top: 14px; text-align: center; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.days div { padding: 7px 0; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--good) calc(var(--fill) * var(--tile, 35%)), transparent); }
+.days .today { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.over { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 7px 12px; border: 1px solid currentColor; border-radius: 8px; background: color-mix(in srgb, currentColor 12%, transparent); line-height: 1.3; }
+.over .icon { width: 20px; height: 20px; }
+.over span { color: var(--ink); }
+.days dt { font-size: 13px; color: var(--soft); }
+.days .strong dt { color: var(--ink); }
+.days dd { font-size: 15px; font-weight: 600; }
+.days .zero dd { font-weight: 400; color: var(--soft); }
+.note { font-size: 13px; color: var(--soft); }
+.good { color: var(--good) } .warn { color: var(--warn) } .bad { color: var(--bad) } .old { color: var(--old) }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 16px 20px 0; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+#chart { position: relative; padding: 8px 12px 4px; }
+#chart svg { display: block; width: 100%; }
+#chart text { fill: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+.hit { fill: transparent; cursor: pointer; outline: none; }
+.hit:hover, .hit:focus-visible { fill: var(--ink); fill-opacity: .05; }
+.hit[aria-pressed="true"] { fill: var(--ink); fill-opacity: .09; }
+#tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 16px #0003; padding: 10px 12px; font-size: 13px; white-space: nowrap; }
+#tip div { display: flex; align-items: center; gap: 8px; }
+#tip b { margin-left: auto; padding-left: 16px; font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 10px 20px; text-align: right; white-space: nowrap; }
+th { font-weight: 400; font-size: 13px; color: var(--soft); }
+th:first-child, td:first-child { text-align: left; }
+tbody tr, tfoot tr { border-top: 1px solid var(--line); }
+tfoot td { font-weight: 600; }
+td .key { display: inline-block; margin-right: 10px; }
+.empty { padding: 28px 20px; color: var(--soft); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (min-width: 1000px) {
+  .readings { grid-template-columns: minmax(260px, 1fr) minmax(0, 520px); }
+  .stacked { display: none; }
+}
+@media (max-width: 999px) { .limit.head { display: none } .limit.head + .limit { border-top: 0 } }
+/* Roboto Flex has no hinting, so it looks soft on a monitor at normal scaling. Slightly larger, heavier text has more solid pixels. */
+@media (min-width: 1000px) and (max-resolution: 1.25dppx) {
+  body { font-size: 16px; font-weight: 450; }
+  .tool small, .days .zero dd, th { font-weight: 450; }
+  .tool small, #chart text { font-size: 13px; }
+  .days dt, .note, th, #tip { font-size: 14px; }
+}
+@media (min-width: 1600px) and (max-width: 1900px) { .days { gap: 4px } .days dd { font-size: 13px } }
+/* A wide window shows everything at once: limits on the left, chart and models on the right. */
+@media (min-width: 1600px) and (min-height: 860px) {
+  main { max-width: 2304px; max-height: 100vh; padding: 20px 32px; display: grid; gap: 20px clamp(28px, 2vw, 48px); grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto minmax(270px, 1fr) fit-content(58vh); }
+  header { grid-column: 1 / -1; margin: 0; }
+  section { display: flex; flex-direction: column; min-height: 0; margin: 0; }
+  section:nth-of-type(1) { grid-row: 2 / 4; }
+  section > .panel { flex: 1 1 auto; min-height: 0; }
+  section > .bar { min-height: var(--control); }
+  #limits { flex: 0 1 auto; overflow-y: auto; }
+  .limit { grid-template-columns: 196px 1fr; }
+  .limit > * { padding: 14px 20px; }
+  .readings { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 20px 32px; }
+  #chart-panel { display: flex; flex-direction: column; }
+  #chart { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #plot { flex: 1; min-height: 0; position: relative; }
+  #plot svg { position: absolute; }
+  #detail { overflow: auto; }
+  th, td { padding: 5px 10px; }
+  th:first-child, td:first-child { padding-left: 20px; }
+  th:last-child, td:last-child { padding-right: 20px; }
+  thead th { position: sticky; top: 0; background: var(--surface); }
+  tfoot td { position: sticky; bottom: 0; background: var(--surface); }
+}
+@media (min-width: 1600px) and (min-height: 1000px) { .limit:not(.head) > * { padding-top: 24px; padding-bottom: 24px; } }
+@media (pointer: coarse) { :root { --control: 52px; --button: 44px } }
+@media (max-width: 640px) {
+  main { padding: 20px 14px 40px; }
+  .limit { grid-template-columns: 1fr; }
+  .limit > * { padding: 16px; }
+  .limit > .tool { padding-bottom: 0; }
+  .limit > .tool + * { border-left: 0; min-height: 0; }
+  .days { gap: 4px; }
+  .days[style*="count:8"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .days dt, .days dd { font-size: 12px; }
+  section .push { margin-left: 0; }
+  th, td { padding: 10px 14px; }
+  .legend { padding: 14px 16px 0; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><linearGradient id="arch" gradientUnits="userSpaceOnUse" x1="2" y1="0" x2="22" y2="0"><stop offset="0" stop-color="#2f7de9"/><stop offset=".35" stop-color="#7a5cf0"/><stop offset=".6" stop-color="#e0559b"/><stop offset=".8" stop-color="#f0803c"/><stop offset="1" stop-color="#3a7bea"/></linearGradient></defs>
+  <symbol id="i-claude" viewBox="0 0 24 24"><path stroke="#d2643c" stroke-width="2.3" stroke-linecap="round" d="M12 12L23.0 12.8M12 12L20.5 17.7M12 12L16.7 21.7M12 12L11.2 23.0M12 12L6.3 20.5M12 12L2.3 16.7M12 12L1.0 11.2M12 12L3.5 6.3M12 12L7.3 2.3M12 12L12.8 1.0M12 12L17.7 3.5M12 12L21.7 7.3"/></symbol>
+  <symbol id="i-codex" viewBox="0 0 24 24"><path fill="#1769e0" stroke="#1769e0" stroke-width="3" stroke-linejoin="round" d="M12 2.5 20.2 7.2v9.6L12 21.5l-8.2-4.7V7.2z"/><path fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m7.5 8.8 3.4 3.2-3.4 3.2M12.8 15.4h4"/></symbol>
+  <symbol id="i-antigravity" viewBox="0 0 24 24"><path fill="none" stroke="url(#arch)" stroke-width="3.6" stroke-linecap="round" d="M2.5 20C7.5 18.500 7 5 12 5s4.500 13.500 9.500 15"/></symbol>
+  <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 2.500V7M16 2.500V7"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20.500 10A9 9 0 0 0 5 6.200L3 8.500M3 3.500v5h5M3.500 14A9 9 0 0 0 19 17.800l2-2.300M21 20.500v-5h-5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3.500 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.500 12.500 5 5 10-11"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.500 22 20.500H2zM12 10v4.500M12 17.500v.1"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600 19 19M5 19l1.400-1.400M17.600 6.400 19 5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.500 14A8.500 8.500 0 1 1 10 3.500a7 7 0 0 0 10.500 10.500z"/></symbol>
+  </g>
+</svg>
+<main>
+  <header>
+    <h1><svg class="logo" viewBox="2 2 12 12" aria-hidden="true"><path d="M2 9h3v5H2z" fill="var(--claude)"/><path d="M6.5 5h3v9h-3z" fill="var(--codex)"/><path d="M11 2h3v12h-3z" fill="var(--antigravity)"/></svg><span>Token usage</span></h1>
+    <span class="soft push with"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span id="today"></span></span>
+    <span class="soft" id="checked" role="status"></span>
+    <button id="refresh" class="square" aria-label="Refresh" title="Refresh"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+    <button id="theme" class="square"></button>
+  </header>
+
+  <section>
+    <div class="bar"><h2>Limits now</h2><span class="soft push with"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Percent used</span></div>
+    <div class="panel" id="limits"></div>
+  </section>
+
+  <section>
+    <div class="bar">
+      <h2>Daily usage</h2>
+      <div class="group push" id="measure" role="group" aria-label="Tokens counted">
+        <button data-v="all"><span>All tokens</span></button><button data-v="new"><span>Without cache reads</span></button>
+      </div>
+      <div class="group" id="range" role="group" aria-label="Range">
+        <button data-v="7"><span>7D</span></button><button data-v="30"><span>30D</span></button><button data-v="90"><span>90D</span></button><button data-v="0"><span>All</span></button>
+      </div>
+    </div>
+    <div class="panel" id="chart-panel">
+      <div class="legend" id="legend"></div>
+      <div id="chart"><div id="plot"></div><div id="tip" hidden></div></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="bar"><h2 id="detail-title"></h2><button id="clear" class="push" hidden><span>Show whole range</span></button></div>
+    <div class="panel scroll" id="detail"></div>
+    <p class="note" style="margin-top:10px">Cache reads are earlier context sent again with each reply, so they make up most of the total. Totals cover this computer only; limits cover the whole account.</p>
+  </section>
+</main>
+<script>
+const TOOLS = [["claude", "Claude Code"], ["codex", "Codex"], ["antigravity", "Antigravity"]];
+const KINDS = [["input", "Input"], ["cache_write", "Cache write"], ["cache_read", "Cache read"], ["output", "Output"]];
+const WIDE = matchMedia("(min-width: 1600px) and (min-height: 860px)");  // same as the stylesheet
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`);
+const full = n => n.toLocaleString("en-US");
+const short = n => n >= 1e9 ? +(n / 1e9).toFixed(1) + "B" : n >= 1e6 ? +(n / 1e6).toFixed(1) + "M" : n >= 1e3 ? +(n / 1e3).toFixed(1) + "K" : String(n);
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+// Dates are MM/DD/YYYY and times 24-hour everywhere on the page.
+const mdy = s => `${s.slice(5, 7)}/${s.slice(8, 10)}/${s.slice(0, 4)}`;
+const weekday = (s, length = "short") => new Date(s + "T12:00").toLocaleDateString("en-US", {weekday: length});
+const icon = (name, cls = "") => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const key = tool => `<i class="key" style="background:var(--${tool})"></i>`;
+let data = {days: {}, limits: {}, problems: {}}, chosen = null, busy = false;
+const view = {range: localStorage.range || "30", measure: localStorage.measure || "all"};
+
+const count = row => KINDS.reduce((sum, [k]) => sum + (view.measure === "new" && k === "cache_read" ? 0 : row[k]), 0);
+const dayTool = (day, tool) => Object.values(data.days[day]?.[tool] || {}).reduce((sum, row) => sum + count(row), 0);
+
+function span(ms) {
+  const m = Math.round(ms / 6e4), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m % 60}m` : `${m}m`;
+}
+
+function dates() {
+  const first = Object.keys(data.days).sort()[0], out = [], day = new Date();
+  if (!first) return out;
+  day.setHours(12, 0, 0, 0);
+  for (let n = 0; iso(day) >= first && (view.range === "0" || n < +view.range); n++) {
+    out.unshift(iso(day));
+    day.setDate(day.getDate() - 1);
+  }
+  return out;
+}
+
+const moment = t => { const d = new Date(t); return `${mdy(iso(d))} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+
+// Share of the weekly limit used on each day, shaded against that week's highest day.
+function weekDays(rows) {
+  if (!rows?.length) return "";
+  const today = iso(new Date()), top = Math.max(...rows.map(r => r.used));
+  return `<dl class="days" style="--count:${rows.length}">${rows.map(r => {
+    const zero = r.used < .1, fill = zero ? 0 : +(r.used / top).toFixed(2), pct = zero ? "0%" : `${+r.used.toFixed(r.used < 10 ? 1 : 0)}%`;
+    const how = r.day > today ? "still to come" : r.unread ? "no reading yet" : r.estimated ? "estimated" : "measured";
+    return `<div class="${zero ? "zero" : fill > .34 ? "strong" : ""}${r.day === today ? " today" : ""}" style="--fill:${fill}" title="${mdy(r.day)}${r.day === today ? " (today)" : ""}: ${pct}, ${how}"><dt>${weekday(r.day)}</dt><dd>${r.estimated && !zero ? "~" : ""}${pct}</dd></div>`;
+  }).join("")}</dl>`;
+}
+
+// Where a limit ends up if use continues at this window's average pace. Early on, a little
+// use projects to a huge number, so wait for 1/7 of the window: a day, or 43 minutes.
+// Measure to the reading's own time, or an old reading would look like a slower pace.
+function project(w, hours, asOf) {
+  const now = Date.now(), end = new Date(w.resets).getTime(), size = hours * 36e5, passed = asOf - end + size;
+  if (!w.resets || end <= now || w.used >= 100) return {};
+  if (passed < size / 7) return {early: true};
+  const total = w.used / passed * size;
+  return total <= 100 ? {total: Math.round(total)} : {total: Math.max(101, Math.round(total)), out: end - size + passed * 100 / w.used};
+}
+
+const level = used => used >= 90 ? "bad" : used >= 70 ? "warn" : "good";
+// The column headers name the limit. When the columns stack, each limit names itself.
+const label = (group, column) => `${esc(group)}<span class="stacked">${group ? " " : ""}${column}</span>`;
+
+// One bar: used so far, then a lighter part up to where it's heading.
+function bar(w, group, column, hours, asOf, rows) {
+  const now = Date.now(), left = w.resets && new Date(w.resets) - now, past = w.resets && left < 0, pace = project(w, hours, asOf);
+  const cls = past ? "old" : level(w.used), used = Math.round(w.used);
+  const time = !w.resets ? "Not started" : past ? `Reset ${span(-left)} ago` : `${span(left)} left`;
+  const then = past ? "" : pace.early ? "<span>Too early to project</span>" : w.used >= 100 ? "<span>Limit reached</span>" : pace.total >= 0 ? `<span><strong>${pace.total}%</strong> at reset</span>` : "";
+  const hover = w.resets ? `${past ? "Reset was" : "Resets"} ${moment(w.resets)}` : "Starts with the next use";
+  const part = (n, kind) => n > 0 ? `<i class="${kind}" style="width:max(3px, ${Math.min(100, n)}%)"></i>` : "";
+  return `<div><div title="${hover}"><p class="top"><span class="name">${label(group, column)}</span><span class="soft">${time}<span class="sr">. ${hover}</span></span></p>
+    <div class="gauge" aria-hidden="true">${part(pace.total, `ahead ${pace.out ? "bad" : cls}`)}${part(w.used, cls)}</div>
+    <p class="now"><span><strong>${used}%</strong> ${past ? "at last check" : "now"}</span>${then}</p></div>
+    ${pace.out ? `<p class="over bad">${icon("alert")}<span>Runs out around <strong>${moment(pace.out)}</strong> at this pace</span></p>` : ""}${weekDays(rows)}</div>`;
+}
+
+// One pair per row: the 5-hour limit, then the weekly one.
+function drawLimits() {
+  const group = w => w.label.replace(/5-hour|weekly/i, "").trim(), isWeek = w => /weekly/i.test(w.label);
+  const head = `<div class="limit head"><div class="tool"></div><div><div class="readings"><span>5-hour</span><span>Weekly</span></div></div></div>`;
+  $("limits").innerHTML = head + TOOLS.map(([tool, name]) => {
+    const reading = data.limits[tool], problems = data.problems[tool] || [];
+    let body = `<p class="soft">${tool === "codex" ? "No Codex sessions on this computer yet. Limits appear after the first one." : "No reading yet."}</p>`;
+    let old = "";
+    if (reading) {
+      if (Date.now() - new Date(reading.checked) > 36e5 || reading.windows.some(w => w.resets && new Date(w.resets) < Date.now())) old = `<small>Checked ${moment(reading.checked)}</small>`;
+      // Codex logs a reading with every reply, so no newer reading means no use here since.
+      const asOf = tool === "codex" ? Date.now() : new Date(reading.checked).getTime();
+      const find = (g, week) => reading.windows.find(w => group(w) === g && isWeek(w) === week);
+      body = `<div class="readings">${[...new Set(reading.windows.map(group))].map(g => {
+        const short = find(g, false), week = find(g, true);
+        return (short ? bar(short, g, "5-hour", 5, asOf) : "<div></div>") + (week ? bar(week, g, "Weekly", 168, asOf, data.week_days?.[tool]?.[week.label]) : "<div></div>");
+      }).join("")}</div>`;
+    }
+    return `<div class="limit"><div class="tool">${icon(tool, "brand")}<span>${name}${old}</span></div><div>${body}${problems.map(p => `<p class="note bad">${esc(p)}</p>`).join("")}</div></div>`;
+  }).join("");
+}
+
+function drawChart() {
+  const days = dates(), W = Math.max(280, $("plot").clientWidth), H = WIDE.matches ? Math.max(150, $("plot").clientHeight) : 300, L = 48, R = 8, T = 16, B = 28;
+  $("legend").innerHTML = TOOLS.map(([t, n]) => `<span>${key(t)}${n} <span class="soft">${short(days.reduce((s, d) => s + dayTool(d, t), 0))}</span></span>`).join("");
+  if (!days.length) { $("plot").innerHTML = `<p class="empty">${busy ? "Reading the logs…" : "No usage recorded yet."}</p>`; return; }
+  const top = Math.max(1, ...days.map(d => TOOLS.reduce((s, [t]) => s + dayTool(d, t), 0)));
+  const unit = 10 ** Math.floor(Math.log10(top / 4)), step = [1, 2, 2.5, 5, 10].map(m => m * unit).find(s => s * 4 >= top), max = step * Math.ceil(top / step);
+  const slot = (W - L - R) / days.length, bar = Math.max(1, Math.min(44, slot * .68)), y = v => T + (H - T - B) * (1 - v / max);
+  const every = Math.ceil(days.length / Math.floor((W - L - R) / 76));
+  let svg = "";
+  for (let v = 0; v <= max * 1.001; v += step) svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--${v ? "grid" : "soft"})"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${short(v)}</text>`;
+  days.forEach((d, i) => {
+    const x = L + slot * i + (slot - bar) / 2, parts = TOOLS.map(([t]) => [t, dayTool(d, t)]).filter(p => p[1]);
+    let sum = 0;
+    svg += `<rect class="hit" data-day="${d}" tabindex="0" role="button" aria-pressed="${d === chosen}" aria-label="${mdy(d)}, ${full(parts.reduce((s, p) => s + p[1], 0))} tokens" x="${L + slot * i}" y="${T}" width="${slot}" height="${H - T - B}"/>`;
+    parts.forEach(([t, v], n) => {
+      const last = n === parts.length - 1, y1 = y(sum), y0 = y(sum += v), h = Math.max(1, y1 - y0 - (n && y1 - y0 > 3 ? 2 : 0)), r = last ? Math.min(4, h, bar / 2) : 0;
+      svg += `<path pointer-events="none" fill="var(--${t})" d="M${x} ${y0 + h}V${y0 + r}q0 ${-r} ${r} ${-r}h${bar - 2 * r}q${r} 0 ${r} ${r}V${y0 + h}z"/>`;
+    });
+    if ((days.length - 1 - i) % every === 0) svg += `<text x="${Math.min(x + bar / 2, W - R - 32)}" y="${H - 8}" text-anchor="middle">${mdy(d)}</text>`;
+  });
+  $("plot").innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="group" aria-label="Tokens per day, stacked by tool">${svg}</svg>`;
+}
+
+function drawDetail() {
+  const days = dates();
+  if (chosen && !days.includes(chosen)) chosen = null;
+  $("clear").hidden = !chosen;
+  $("detail-title").textContent = chosen ? `${weekday(chosen, "long")}, ${mdy(chosen)}` : days.length ? `By model, ${mdy(days[0])} to ${mdy(days.at(-1))}` : "By model";
+  const rows = {};
+  for (const d of chosen ? [chosen] : days) for (const [t] of TOOLS) for (const [m, row] of Object.entries(data.days[d]?.[t] || {})) {
+    const sum = rows[t + "|" + m] ??= {t, m, input: 0, cache_write: 0, cache_read: 0, output: 0};
+    for (const [k] of KINDS) sum[k] += row[k];
+  }
+  const list = Object.values(rows).sort((a, b) => count(b) - count(a)), kinds = KINDS.filter(([k]) => view.measure === "all" || k !== "cache_read");
+  if (!list.length) { $("detail").innerHTML = `<p class="empty">No usage ${chosen ? "on this day" : "in this range"}.</p>`; return; }
+  const cells = r => kinds.map(([k]) => `<td>${full(r[k])}</td>`).join("") + `<td>${full(count(r))}</td>`;
+  const all = list.reduce((s, r) => (KINDS.forEach(([k]) => s[k] += r[k]), s), {input: 0, cache_write: 0, cache_read: 0, output: 0});
+  $("detail").innerHTML = `<table><thead><tr><th>Model</th>${kinds.map(([, n]) => `<th>${n}</th>`).join("")}<th>Total</th></tr></thead>
+    <tbody>${list.map(r => `<tr><td>${key(r.t)}${esc(r.m)}<span class="sr"> (${r.t})</span></td>${cells(r)}</tr>`).join("")}</tbody><tfoot><tr><td>Total</td>${cells(all)}</tr></tfoot></table>`;
+}
+
+function drawChecked(error) {
+  $("checked").textContent = error || (busy ? "Checking…" : data.scanned ? `Last check ${span(Date.now() - new Date(data.scanned)).replace(/^0m$/, "under 1m")} ago` : "");
+  $("refresh").disabled = busy;
+  $("refresh").classList.toggle("busy", busy);
+  $("today").textContent = `${weekday(iso(new Date()))}, ${mdy(iso(new Date()))}`;
+}
+function draw() {
+  for (const id of ["range", "measure"]) for (const b of $(id).children) b.setAttribute("aria-pressed", b.dataset.v === view[id]);
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  $("theme").innerHTML = icon(next === "light" ? "sun" : "moon");
+  $("theme").title = $("theme").ariaLabel = `Switch to ${next} theme`;
+  $("tip").hidden = true;
+  // The chart fills the height the model table leaves, so it is drawn last.
+  drawLimits(); drawDetail(); drawChecked(); drawChart();
+}
+
+async function refresh() {
+  if (busy) return;
+  busy = true; draw();
+  let error;
+  try {
+    const reply = await fetch("/api/refresh", {method: "POST", headers: {"X-Token-Usage": "1"}});
+    if (!reply.ok) throw 0;
+    data = await reply.json();
+  } catch { error = "Check failed. Is server.py still running?"; }
+  busy = false; draw(); if (error) drawChecked(error);
+}
+
+for (const id of ["range", "measure"]) $(id).onclick = e => {
+  const b = e.target.closest("button");
+  if (b) { view[id] = localStorage[id] = b.dataset.v; draw(); }
+};
+$("theme").onclick = () => { document.documentElement.dataset.theme = localStorage.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; draw(); };
+$("refresh").onclick = refresh;
+$("clear").onclick = () => { chosen = null; draw(); };
+const pick = e => { const d = e.target.dataset?.day; if (d) { chosen = chosen === d ? null : d; draw(); $("plot").querySelector(`[data-day="${d}"]`)?.focus({preventScroll: true}); } };
+$("plot").onclick = pick;
+$("plot").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(e); } };
+function tip(e) {
+  const d = e.target.dataset?.day, box = $("tip");
+  if (!d) { box.hidden = true; return; }
+  box.innerHTML = `<div><strong>${weekday(d)}, ${mdy(d)}</strong></div>` +
+    TOOLS.map(([t, n]) => `<div>${key(t)}${n}<b>${full(dayTool(d, t))}</b></div>`).join("") + `<div>Total<b>${full(TOOLS.reduce((s, [t]) => s + dayTool(d, t), 0))}</b></div>`;
+  box.hidden = false;
+  const hit = e.target.getBoundingClientRect(), home = $("chart").getBoundingClientRect(), right = hit.right - home.left + 8;
+  box.style.left = Math.max(4, right + box.offsetWidth < home.width ? right : hit.left - home.left - box.offsetWidth - 8) + "px";
+  box.style.top = "24px";
+}
+$("plot").onpointerover = tip;
+$("plot").addEventListener("focusin", tip);
+$("plot").onpointerleave = () => $("tip").hidden = true;
+$("plot").addEventListener("focusout", () => $("tip").hidden = true);
+addEventListener("resize", drawChart);
+// Pick up the server's hourly scans in a page that stays open.
+setInterval(async () => {
+  if (busy) return;
+  const saved = await fetch("/api/usage").then(r => r.json()).catch(() => data);
+  if (busy) return;
+  if (saved.scanned !== data.scanned) { data = saved; draw(); } else { drawLimits(); drawChecked(); }
+}, 6e4);
+
+fetch("/api/usage").then(r => r.json()).then(d => {
+  data = d; draw();
+  if (!d.scanned || Date.now() - new Date(d.scanned) > 3e5) refresh();
+}).catch(() => drawChecked("The local server isn't answering."));
+draw();
+</script>
+</body>
+</html>
