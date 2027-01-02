@@ -1,8 +1,8 @@
 #Requires -Version 7
-# Adds two scheduled tasks for the current user. Run again to update them; -Remove deletes them.
+# Adds three scheduled tasks for the current user. Run again to update them; -Remove deletes them.
 param([switch]$Remove)
 $ErrorActionPreference = 'Stop'
-$names = 'Token usage server', 'Token usage daily scan'
+$names = 'Token usage server', 'Token usage daily scan', 'Token usage popup'
 if ($Remove) {
     Unregister-ScheduledTask -TaskName $names -Confirm:$false
     return
@@ -23,3 +23,9 @@ Register-ScheduledTask -Force -TaskName $names[1] -Principal $principal `
     -Action (New-ScheduledTaskAction -Execute $python -Argument 'collector.py' -WorkingDirectory $PSScriptRoot) `
     -Trigger (New-ScheduledTaskTrigger -Daily -At '9:00 AM') `
     -Settings (New-ScheduledTaskSettingsSet @common -ExecutionTimeLimit (New-TimeSpan -Minutes 10))
+
+Register-ScheduledTask -Force -TaskName $names[2] -Principal $principal `
+    -Description 'Shows the current limits when Ctrl+Alt+Y is pressed' `
+    -Action (New-ScheduledTaskAction -Execute $python -Argument 'popup.py' -WorkingDirectory $PSScriptRoot) `
+    -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $user) `
+    -Settings (New-ScheduledTaskSettingsSet @common -ExecutionTimeLimit ([timespan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1))

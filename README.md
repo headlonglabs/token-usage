@@ -6,10 +6,13 @@ A local dashboard of daily tokens and current limits for Claude Code, Codex and 
 
 *Sample numbers.*
 
-Open http://127.0.0.1:5480/. `Install-Tasks.ps1` adds two scheduled tasks for the current user (`-Remove` deletes them):
+Open http://127.0.0.1:5480/. `Install-Tasks.ps1` adds three scheduled tasks for the current user (`-Remove` deletes them):
 
 - **Token usage server** starts the site at login.
 - **Token usage daily scan** saves new usage at 9:00 AM, or as soon as possible afterward if the laptop was off or asleep.
+- **Token usage popup** waits for Ctrl+Alt+Y, starting at login.
+
+**Ctrl+Alt+Y** shows the 5-hour and weekly limits over any app, with the projected use at reset. Antigravity's limits for Claude models are only on the dashboard. Esc or the same key closes it. It reads from the server, and asks for a rescan if the last check is over 5 minutes old. To use another key, change `KEY` in `popup.py` and restart the popup task.
 
 To run the server by hand: `python server.py`. After changing `server.py` or `collector.py`, restart the server task.
 
@@ -35,6 +38,6 @@ The page rescans every 10 minutes while it's open, when it opens if the last che
 
 This project isn't affiliated with Anthropic, OpenAI or Google. The tool icons are simple redrawings that identify each product; the names and logos belong to their owners.
 
-Tests: `python tests\test_collector.py`
+Tests: `python tests\test_collector.py` and `python tests\test_popup.py`
 
 License: [MIT](LICENSE), except the bundled font.
