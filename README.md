@@ -6,7 +6,7 @@ A local dashboard of daily tokens and current limits for Claude Code, Codex and 
 
 *Sample numbers.*
 
-Open http://127.0.0.1:5480/. `Install-Tasks.ps1` adds three scheduled tasks for the current user (`-Remove` deletes them):
+Open http://127.0.0.1:5480/. `Install-Tasks.ps1` adds three scheduled tasks for the current user, in the Task Scheduler folder `HeadlongLabs` (`-Remove` deletes them):
 
 - **Token usage server** starts the site at login.
 - **Token usage daily scan** saves new usage at 9:00 AM, or as soon as possible afterward if the laptop was off or asleep.
