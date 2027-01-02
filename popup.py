@@ -12,6 +12,7 @@ URL = "http://127.0.0.1:5480/api/"
 KEY = ord("Y")
 CTRL_ALT_NO_REPEAT = 0x4003
 ZOOM = 1.2  # Size of the whole popup.
+BAND, FADE, BLUR = 50, 20, 14  # Blur around the popup, its faded outer part, and its strength, in pixels at 100%.
 STALE = 300  # Rescan when the last check is older than this many seconds, as the page does.
 
 PAGE, TRACK, LINE, INK, SOFT = "#17243b", "#0a1020", "#35475e", "#edf3fa", "#bccadc"
@@ -78,6 +79,108 @@ def rows(data, now):
     return result
 
 
+def fade_edges(pixels, width, height, fade):
+    """Fade the outer pixels of a premultiplied BGRA picture to transparent, so the blur has no hard edge."""
+    row = width * 4
+    for n in range(fade):
+        part = (n + .5) / fade
+        dim = bytes(round(value * part * part * (3 - 2 * part)) for value in range(256))
+        for y in (n, height - 1 - n):
+            pixels[y * row:(y + 1) * row] = pixels[y * row:(y + 1) * row].translate(dim)
+        for x in (n, width - 1 - n):
+            for byte in range(x * 4, x * 4 + 4):
+                pixels[byte::row] = pixels[byte::row].translate(dim)
+
+
+class BlurEffect(ctypes.Structure):
+    """The ID of the blur in GDI+, Windows' drawing library."""
+    _fields_ = [("a", wintypes.DWORD), ("b", wintypes.WORD), ("c", wintypes.WORD), ("d", ctypes.c_ubyte * 8)]
+
+
+class Backdrop:
+    """A click-through window just behind the popup, with a blurred picture of the screen around it.
+    The picture is taken as the popup opens: Windows' live blur is off when its transparency effects are off."""
+    def __init__(self):
+        self.user, self.gdi, self.plus = (ctypes.WinDLL(name) for name in ("user32", "gdi32", "gdiplus"))
+        hwnd, number, pointer, dword = wintypes.HWND, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD
+        for call, result, *arguments in (
+                (self.user.CreateWindowExW, hwnd, dword, wintypes.LPCWSTR, wintypes.LPCWSTR, dword,
+                 number, number, number, number, hwnd, pointer, pointer, pointer),
+                (self.user.UpdateLayeredWindow, number, hwnd, pointer, pointer, pointer, pointer, pointer,
+                 dword, pointer, dword),
+                (self.user.SetWindowPos, number, hwnd, hwnd, number, number, number, number, wintypes.UINT),
+                (self.user.ShowWindow, number, hwnd, number),
+                (self.user.GetDC, pointer, hwnd), (self.user.ReleaseDC, number, hwnd, pointer),
+                (self.gdi.CreateCompatibleDC, pointer, pointer),
+                (self.gdi.CreateDIBSection, pointer, pointer, pointer, wintypes.UINT, pointer, pointer, dword),
+                (self.gdi.BitBlt, number, pointer, number, number, number, number, pointer, number, number, dword),
+                (self.gdi.SelectObject, pointer, pointer, pointer),
+                (self.gdi.DeleteObject, number, pointer), (self.gdi.DeleteDC, number, pointer),
+                (self.plus.GdiplusStartup, number, pointer, pointer, pointer),
+                (self.plus.GdipCreateEffect, number, BlurEffect, pointer),
+                (self.plus.GdipSetEffectParameters, number, pointer, pointer, wintypes.UINT),
+                (self.plus.GdipCreateBitmapFromScan0, number, number, number, number, number, pointer, pointer),
+                (self.plus.GdipBitmapApplyEffect, number, pointer, pointer, pointer, number, pointer, pointer),
+                (self.plus.GdipDisposeImage, number, pointer)):
+            call.restype, call.argtypes = result, arguments
+        # Layered, click-through, no taskbar button, never takes focus.
+        self.window = self.user.CreateWindowExW(0x080800A0, "Static", None, 0x80000000, 0, 0, 0, 0, None, None, None, None)
+        self.effect = ctypes.c_void_p()
+        self.plus.GdiplusStartup(ctypes.byref(ctypes.c_void_p()), (ctypes.c_uint64 * 3)(1), None)
+        self.plus.GdipCreateEffect(BlurEffect(0x633C80A4, 0x1843, 0x482B, (ctypes.c_ubyte * 8)(
+            0x9E, 0xF2, 0xBE, 0x28, 0x34, 0xC5, 0xFD, 0xD4)), ctypes.byref(self.effect))
+
+    def bitmap(self, width, height):
+        """A drawing surface, its bitmap and the address of its pixels (top row first, BGRA)."""
+        memory, header = ctypes.c_void_p(), (wintypes.DWORD * 10)(40, width, 2**32 - height, 1 | 32 << 16)
+        device = self.gdi.CreateCompatibleDC(None)
+        bitmap = self.gdi.CreateDIBSection(device, header, 0, ctypes.byref(memory), None, 0)
+        self.gdi.SelectObject(device, bitmap)
+        return device, bitmap, memory
+
+    def free(self, device, bitmap):
+        self.gdi.DeleteDC(device)
+        self.gdi.DeleteObject(bitmap)
+
+    def capture(self, left, top, width, height, scale):
+        """Blur the screen around this box. Call it before the popup shows."""
+        self.band, self.fade = round(BAND * scale), round(FADE * scale)
+        # Twice the band above and below, because the popup grows if it reports a problem.
+        self.left, self.top = left - self.band, top - 2 * self.band
+        self.width, height = width + 2 * self.band, height + 4 * self.band
+        device, bitmap, memory = self.bitmap(self.width, height)
+        screen = self.user.GetDC(None)
+        self.gdi.BitBlt(device, 0, 0, self.width, height, screen, self.left, self.top, 0x00CC0020)
+        self.user.ReleaseDC(None, screen)
+        image, settings = ctypes.c_void_p(), (ctypes.c_float * 2)(BLUR * scale, 0)
+        self.plus.GdipCreateBitmapFromScan0(self.width, height, self.width * 4, 0x22009, memory, ctypes.byref(image))
+        self.plus.GdipSetEffectParameters(self.effect, settings, 8)
+        self.plus.GdipBitmapApplyEffect(image, self.effect, None, 0, None, None)
+        self.plus.GdipDisposeImage(image)
+        self.pixels = bytearray(ctypes.string_at(memory, self.width * height * 4))
+        self.pixels[3::4] = b"\xff" * (self.width * height)
+        self.free(device, bitmap)
+        self.painted = None
+
+    def show(self, popup, top, height):
+        height, top = height + 2 * self.band, top - self.band
+        if self.painted != (top, height):
+            self.painted = top, height
+            start = (top - self.top) * self.width * 4
+            pixels = self.pixels[start:start + self.width * height * 4]
+            fade_edges(pixels, self.width, height, self.fade)
+            device, bitmap, memory = self.bitmap(self.width, height)
+            ctypes.memmove(memory, bytes(pixels), len(pixels))
+            place, size = (ctypes.c_long * 2)(self.left, top), (ctypes.c_long * 2)(self.width, height)
+            blend = (ctypes.c_ubyte * 4)(0, 0, 255, 1)  # Use each pixel's own opacity.
+            self.user.UpdateLayeredWindow(self.window, None, place, size, device, (ctypes.c_long * 2)(), 0, blend, 2)
+            self.free(device, bitmap)
+        self.user.SetWindowPos(self.window, popup, 0, 0, 0, 0, 0x0053)  # Show it just behind the popup.
+
+    def hide(self):
+        self.user.ShowWindow(self.window, 0)
+
+
 class Popup:
     def __init__(self):
         self.root = tk.Tk()
@@ -87,6 +190,7 @@ class Popup:
         self.root.attributes("-topmost", True)
         self.canvas = tk.Canvas(self.root, bg=PAGE, highlightthickness=0)
         self.canvas.pack()
+        self.backdrop = Backdrop()
         self.data, self.note, self.scale, self.shown = None, "", 1, False
         self.root.bind("<Escape>", lambda _: self.hide())
         self.root.bind("<<Toggle>>", lambda _: self.hide() if self.shown else self.show())
@@ -94,10 +198,11 @@ class Popup:
 
     def hide(self):
         self.shown = False
+        self.backdrop.hide()
         self.root.withdraw()
 
     def show(self):
-        """Open in the middle of the monitor that has the mouse pointer."""
+        """Open centered in the upper half of the monitor that has the mouse pointer."""
         user32 = ctypes.windll.user32
         point, area, dpi = wintypes.POINT(), (wintypes.DWORD * 10)(40), wintypes.UINT(96)
         user32.GetCursorPos(ctypes.byref(point))
@@ -109,12 +214,14 @@ class Popup:
         self.scale, self.shown = dpi.value / 96 * ZOOM, True
         self.note = "Checking…"
         self.draw()
+        self.backdrop.capture(*self.box, self.scale / ZOOM)
         self.root.deiconify()
         window = wintypes.HWND(int(self.root.wm_frame(), 16))
-        for attribute, value in ((33, 2), (34, 0x5E4735)):  # Rounded corners, border color (BGR).
+        for attribute, value in ((33, 2), (34, 0xFAA560)):  # Rounded corners, border color (BGR).
             ctypes.windll.dwmapi.DwmSetWindowAttribute(window, attribute, ctypes.byref(ctypes.c_int(value)), 4)
         self.root.lift()
         self.root.focus_force()
+        self.place_backdrop()
         self.update()
 
     def update(self):
@@ -193,7 +300,14 @@ class Popup:
         width, height = s(width), s(y + 8)
         c.configure(width=width, height=height)
         left, top, right, bottom = self.area
-        self.root.geometry(f"{width}x{height}+{(left + right - width) // 2}+{(top + bottom - height) // 2}")
+        x, y = (left + right - width) // 2, max(top, top + (bottom - top) // 4 - height // 2)
+        self.root.geometry(f"{width}x{height}+{x}+{y}")
+        self.box = x, y, width, height
+        if self.root.winfo_viewable():
+            self.place_backdrop()
+
+    def place_backdrop(self):
+        self.backdrop.show(int(self.root.wm_frame(), 16), self.box[1], self.box[3])
 
 
 def listen(popup, ready, state):
