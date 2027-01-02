@@ -358,7 +358,7 @@ function drawDetail() {
 }
 
 function drawChecked(error) {
-  $("checked").textContent = error || (busy ? "Checking…" : data.scanned ? `Last check ${span(Date.now() - new Date(data.scanned)).replace(/^0m$/, "under 1m")} ago` : "");
+  $("checked").textContent = error || (busy ? "Checking…" : data.scanned ? `Last check ${moment(data.scanned).replace(mdy(iso(new Date())) + " ", "")}` : "");
   $("refresh").disabled = busy;
   $("refresh").classList.toggle("busy", busy);
   $("today").textContent = `${weekday(iso(new Date()))}, ${mdy(iso(new Date()))}`;
@@ -410,12 +410,14 @@ $("plot").addEventListener("focusin", tip);
 $("plot").onpointerleave = () => $("tip").hidden = true;
 $("plot").addEventListener("focusout", () => $("tip").hidden = true);
 addEventListener("resize", drawChart);
-// Pick up the server's hourly scans in a page that stays open.
+// A page that stays open rescans every 10 minutes, and picks up scans made elsewhere.
+// The limit is 9.5 minutes because this runs once a minute and a scan takes a few seconds.
 setInterval(async () => {
   if (busy) return;
   const saved = await fetch("/api/usage").then(r => r.json()).catch(() => data);
   if (busy) return;
   if (saved.scanned !== data.scanned) { data = saved; draw(); } else { drawLimits(); drawChecked(); }
+  if (Date.now() - new Date(data.scanned) > 57e4) refresh();
 }, 6e4);
 
 fetch("/api/usage").then(r => r.json()).then(d => {

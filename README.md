@@ -15,7 +15,7 @@ To run the server by hand: `python server.py`. After changing `server.py` or `co
 
 The server also rescans every hour on the hour while it runs, so the weekly limits are read often enough to split by day.
 
-The page rescans when it opens if the last check is over 5 minutes old, or when you press Refresh. Needs Python 3.12 or later, no packages.
+The page rescans every 10 minutes while it's open, when it opens if the last check is over 5 minutes old, or when you press Refresh. Needs Python 3.12 or later, no packages.
 
 ## Where the numbers come from
 
